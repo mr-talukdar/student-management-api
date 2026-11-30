@@ -1,17 +1,51 @@
 # Student Management API
 
-A RESTful Student Management API built with Python, FastAPI, Pydantic v2, and Uvicorn.
+A RESTful Student Management API built with **Python, FastAPI, Pydantic v2, and Uvicorn**.
 
-This project is part of my Applied AI and Agentic AI Engineering learning roadmap. Its purpose is to develop practical Python backend engineering skills through building, testing, and progressively improving a REST API.
+This project is part of my hands-on journey into Python backend engineering. It focuses on REST API design, request validation, response serialization, HTTP exception handling, and application architecture.
 
-## Technology Stack
+## Tech Stack
 
-- Python 3.11+
-- FastAPI
-- Pydantic v2
-- Uvicorn
-- Pytest
-- HTTPX
+- **Python 3.11+**
+- **FastAPI** – API framework
+- **Pydantic v2** – Request validation and response serialization
+- **Uvicorn** – ASGI server
+- **Pytest** – Testing framework
+- **HTTPX** – HTTP client for API testing
+- **Bruno** – Manual API testing
+
+## Features Implemented
+
+### API Fundamentals
+
+- RESTful resource-oriented endpoints
+- HTTP methods and status code handling
+- Path and query parameter validation
+- Pagination parameters with validation constraints
+
+### Data Validation
+
+- Pydantic request and response models
+- Email validation using `EmailStr`
+- Field-level validation using `Field`
+- Rejection of unexpected request fields
+- UUID-based student identifiers
+- Timezone-aware timestamps
+
+### Error Handling
+
+- Custom HTTP exception handler
+- Generic application exception handler
+- Consistent JSON error response structure
+- Appropriate HTTP status codes
+- Server-side exception logging
+- Preservation of HTTP exception response headers
+
+### API Testing
+
+- Manual endpoint testing using Bruno
+- Validation of successful and unsuccessful requests
+- Testing of HTTP 404 and HTTP 500 responses
 
 ## Project Structure
 
@@ -20,7 +54,8 @@ student-management-api/
 ├── src/
 │   └── student_api/
 │       ├── __init__.py
-│       └── main.py
+│       ├── main.py
+│       └── schemas.py
 ├── tests/
 ├── .gitignore
 ├── pyproject.toml
@@ -42,27 +77,27 @@ cd student-management-api
 python -m venv .venv
 ```
 
-### 3. Activate the environment
+Activate it:
 
-Linux / macOS:
+**Linux / macOS**
 
 ```bash
 source .venv/bin/activate
 ```
 
-Windows:
+**Windows**
 
 ```powershell
 .venv\Scripts\activate
 ```
 
-### 4. Install dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -e ".[dev]"
 ```
 
-### 5. Run the development server
+### 4. Start the development server
 
 ```bash
 uvicorn student_api.main:app --reload
@@ -70,42 +105,84 @@ uvicorn student_api.main:app --reload
 
 The API will be available at:
 
-http://127.0.0.1:8000
+`http://127.0.0.1:8000`
 
 ## API Documentation
 
 FastAPI automatically generates interactive API documentation.
 
-- Swagger UI: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
-- OpenAPI Schema: http://127.0.0.1:8000/openapi.json
+| Resource       | URL                                |
+| -------------- | ---------------------------------- |
+| Swagger UI     | http://127.0.0.1:8000/docs         |
+| ReDoc          | http://127.0.0.1:8000/redoc        |
+| OpenAPI Schema | http://127.0.0.1:8000/openapi.json |
 
-## Running Tests
+## API Endpoints
 
-```bash
-pytest
+| Method | Endpoint                 | Description                         |
+| ------ | ------------------------ | ----------------------------------- |
+| GET    | `/`                      | API health/message endpoint         |
+| GET    | `/students`              | Retrieve student listing parameters |
+| GET    | `/students/{student_id}` | Retrieve a student                  |
+| POST   | `/students`              | Create a student                    |
+
+**Note:** Student data is currently managed using in-memory demonstration data. Persistent database storage and complete CRUD functionality are planned for subsequent development.
+
+## Error Response Format
+
+The API uses a consistent error response structure.
+
+Example:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INTERNAL_SERVER_ERROR",
+    "message": "An internal server error occurred"
+  }
+}
 ```
+
+Supported HTTP error scenarios include:
+
+| Status | Description           |
+| ------ | --------------------- |
+| 400    | Bad Request           |
+| 401    | Unauthorized          |
+| 403    | Forbidden             |
+| 404    | Not Found             |
+| 409    | Conflict              |
+| 422    | Unprocessable Entity  |
+| 500    | Internal Server Error |
 
 ## Learning Objectives
 
-- Understand ASGI and Python backend architecture.
-- Build RESTful APIs using FastAPI.
-- Implement request and response validation using Pydantic.
-- Understand HTTP methods, status codes, and API design.
-- Implement dependency injection.
-- Generate OpenAPI documentation.
-- Write automated API tests using pytest and HTTPX.
+This project is being developed incrementally to explore:
 
-## Project Status
+- Python backend engineering
+- ASGI and asynchronous request processing
+- REST API architecture
+- Pydantic validation
+- HTTP semantics and exception handling
+- Data structures and performance considerations
+- Automated API testing
+- Database integration and persistence
 
-Early development.
+## Roadmap
 
-The API is being developed incrementally, with an emphasis on modular architecture, maintainability, validation, and automated testing.
+- [x] FastAPI project setup
+- [x] REST fundamentals
+- [x] Request and response validation
+- [x] HTTP exception handling
+- [x] Custom error responses
+- [ ] Complete CRUD operations
+- [ ] Service and repository separation
+- [ ] Automated API testing
+- [ ] Database integration
+- [ ] Authentication and authorization
+- [ ] Production deployment
 
-## License
+---
 
-MIT
-
-```
-
-```
+**Status:** Under active development.
