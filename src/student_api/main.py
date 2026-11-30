@@ -1,19 +1,89 @@
-from datetime import datetime
-from fastapi import FastAPI, Query, Response
+from datetime import UTC, datetime
 from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Query, Response, Request
+from fastapi.responses import JSONResponse
 from student_api.schemas import StudentCreate, StudentResponse
 
+import logging
+
 app = FastAPI()
+
+logger = logging.getLogger(__name__)
+
+
+@app.exception_handler(HTTPException)
+async def HTTPExceptionhandler(request: Request, exc: HTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "success": False,
+            "error": {"code": exc.detail, "message": exc.detail},
+        },
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(Exception)
+async def generic_handler(request: Request, exc: Exception):
+
+    logger.exception("Unhandled application exception")
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An internal server error occurred",
+            },
+        },
+    )
+
+
+@app.get("/students/zero")
+async def zerodivisiontest():
+    return 10 / 0
+
+
+students = {
+    1: {
+        "name": "Rahul",
+        "email": "rahul@example.com",
+        "age": 26,
+        "department": "Engineering",
+    },
+    2: {
+        "name": "Amit",
+        "email": "amit@example.com",
+        "age": 24,
+        "department": "Science",
+    },
+    3: {
+        "name": "Priya",
+        "email": "priya@example.com",
+        "age": 22,
+        "department": "Mathematics",
+    },
+    4: {
+        "name": "Sneha",
+        "email": "sneha@example.com",
+        "age": 23,
+        "department": "Engineering",
+    },
+}
 
 
 @app.get("/")
 async def root():
-    return {"message": "Student Management API is running", "version": "0.0.1"}
+    return {"message": "Student Management API is running", "version": "0.1.0"}
 
 
 @app.get("/students/{student_id}")
 async def get_student(student_id: int):
-    return {"student_id": student_id}
+
+    if not student_id in students:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return students[student_id]
 
 
 @app.get("/students")
@@ -27,7 +97,21 @@ async def list_students(
 
 @app.post("/students", response_model=StudentResponse)
 async def create_student(student: StudentCreate, response: Response):
+
+    email = str(student.email).lower().strip()
+    emails_existing = {stu["email"] for stu in students.values()}
+    if email in emails_existing:
+        raise HTTPException(
+            status_code=409,
+            detail="An student with the email already exists",
+        )
+
     student_id = uuid4()
-    timestamp = datetime.now()
+    timestamp = datetime.now(UTC)
     response.status_code = 201
-    return {"student_id": student_id, "created_at": timestamp, **student.model_dump()}
+    return {
+        "student_id": student_id,
+        "cow": "white",
+        "created_at": timestamp,
+        **student.model_dump(),
+    }
