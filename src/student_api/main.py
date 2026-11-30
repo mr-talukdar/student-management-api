@@ -1,11 +1,11 @@
+import logging
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Response, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
-from student_api.schemas import StudentCreate, StudentResponse
 
-import logging
+from student_api.schemas import StudentCreate, StudentResponse
 
 app = FastAPI()
 
