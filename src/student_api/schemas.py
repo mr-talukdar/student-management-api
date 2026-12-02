@@ -1,5 +1,4 @@
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
@@ -13,9 +12,17 @@ class StudentCreate(BaseModel):
 
 
 class StudentResponse(BaseModel):
-    student_id: UUID
+    model_config = ConfigDict(from_attributes=True)
+    student_id: int
     name: str
     email: EmailStr
     age: int = Field(ge=0, le=100)
     department: str
     created_at: datetime
+
+
+class StudentListResponse(BaseModel):
+    total: int
+    items: list[StudentResponse]
+    limit: int
+    offset: int
