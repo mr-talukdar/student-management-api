@@ -1,138 +1,79 @@
 # Student Management API
 
-A RESTful Student Management API built with **Python, FastAPI, Pydantic v2, and Uvicorn**.
+A database-backed RESTful Student Management API built with **Python, FastAPI, Pydantic v2, SQLAlchemy 2.x, and PostgreSQL**.
 
-This project is part of my hands-on journey into Python backend engineering. It focuses on REST API design, request validation, response serialization, HTTP exception handling, and application architecture.
+This project is part of my hands-on journey into Python backend and AI engineering. It is being developed incrementally, with an emphasis on understanding backend architecture, REST API design, database engineering, ORM internals, transaction management, persistence, and production-oriented development practices.
+
+The project currently implements a FastAPI application integrated with a Neon-hosted PostgreSQL database, using SQLAlchemy for ORM-based persistence and Alembic for database schema versioning.
 
 ## Tech Stack
 
-- **Python 3.11+**
-- **FastAPI** – API framework
-- **Pydantic v2** – Request validation and response serialization
+### Core Backend
+
+- **Python 3.11+** – Backend programming language
+- **FastAPI** – REST API framework
 - **Uvicorn** – ASGI server
-- **Pytest** – Testing framework
+- **Pydantic v2** – Request validation and response serialization
+- **Pydantic Settings** – Application configuration and environment management
+
+### Database and Persistence
+
+- **PostgreSQL** – Relational database
+- **Neon** – Serverless PostgreSQL hosting
+- **SQLAlchemy 2.x** – ORM and database interaction
+- **Psycopg 3** – PostgreSQL database adapter
+- **Alembic** – Database schema migrations
+
+### Development and Testing
+
+- **Pytest** – Automated testing framework
 - **HTTPX** – HTTP client for API testing
 - **Bruno** – Manual API testing
+- **pip** – Dependency management
+- **Git** – Version control
 
 ## Features Implemented
 
-### API Fundamentals
+### 1. Python Backend Foundations
 
-- RESTful resource-oriented endpoints
-- HTTP methods and status code handling
-- Path and query parameter validation
-- Pagination parameters with validation constraints
+- Modular Python project structure using the `src/` layout.
+- Project metadata and dependency configuration through `pyproject.toml`.
+- Virtual environment setup and isolated dependency management.
+- FastAPI application initialization.
+- RESTful resource-oriented endpoint design.
+- Synchronous and asynchronous endpoint execution fundamentals.
+- Understanding of ASGI, Uvicorn, request processing, and FastAPI's execution model.
 
-### Data Validation
+### 2. Request Validation and Response Serialization
 
-- Pydantic request and response models
-- Email validation using `EmailStr`
-- Field-level validation using `Field`
-- Rejection of unexpected request fields
-- UUID-based student identifiers
-- Timezone-aware timestamps
+- Pydantic v2 request and response schemas.
+- Email validation using `EmailStr`.
+- Field-level validation using `Field`.
+- Rejection of unexpected request fields using `extra="forbid"`.
+- Response model enforcement through FastAPI's `response_model`.
+- ORM-to-Pydantic serialization using `ConfigDict(from_attributes=True)`.
+- Collection serialization using Pydantic model validation and list comprehensions.
+- Timezone-aware datetime handling.
 
-### Error Handling
+### 3. Application Configuration
 
-- Custom HTTP exception handler
-- Generic application exception handler
-- Consistent JSON error response structure
-- Appropriate HTTP status codes
-- Server-side exception logging
-- Preservation of HTTP exception response headers
+- Centralized configuration using Pydantic Settings.
+- Environment variable loading from `.env`.
+- Sensitive configuration management using `SecretStr`.
+- Separation of application settings from database infrastructure configuration.
+- Database credentials kept outside application source code.
 
-### API Testing
+### 4. Error Handling and Logging
 
-- Manual endpoint testing using Bruno
-- Validation of successful and unsuccessful requests
-- Testing of HTTP 404 and HTTP 500 responses
+- Custom FastAPI HTTP exception handler.
+- Generic application exception handler.
+- Consistent JSON error response structure.
+- Appropriate HTTP status code handling.
+- Server-side logging of unhandled exceptions.
+- Preservation of HTTP exception response headers.
+- Separation of internal exception details from client-facing error messages.
 
-## Project Structure
-
-```text
-student-management-api/
-├── src/
-│   └── student_api/
-│       ├── __init__.py
-│       ├── main.py
-│       └── schemas.py
-├── tests/
-├── .gitignore
-├── pyproject.toml
-└── README.md
-```
-
-## Getting Started
-
-### 1. Clone the repository
-
-```bash
-git clone <repository-url>
-cd student-management-api
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Activate it:
-
-**Linux / macOS**
-
-```bash
-source .venv/bin/activate
-```
-
-**Windows**
-
-```powershell
-.venv\Scripts\activate
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -e ".[dev]"
-```
-
-### 4. Start the development server
-
-```bash
-uvicorn student_api.main:app --reload
-```
-
-The API will be available at:
-
-`http://127.0.0.1:8000`
-
-## API Documentation
-
-FastAPI automatically generates interactive API documentation.
-
-| Resource       | URL                                |
-| -------------- | ---------------------------------- |
-| Swagger UI     | http://127.0.0.1:8000/docs         |
-| ReDoc          | http://127.0.0.1:8000/redoc        |
-| OpenAPI Schema | http://127.0.0.1:8000/openapi.json |
-
-## API Endpoints
-
-| Method | Endpoint                 | Description                         |
-| ------ | ------------------------ | ----------------------------------- |
-| GET    | `/`                      | API health/message endpoint         |
-| GET    | `/students`              | Retrieve student listing parameters |
-| GET    | `/students/{student_id}` | Retrieve a student                  |
-| POST   | `/students`              | Create a student                    |
-
-**Note:** Student data is currently managed using in-memory demonstration data. Persistent database storage and complete CRUD functionality are planned for subsequent development.
-
-## Error Response Format
-
-The API uses a consistent error response structure.
-
-Example:
+Example error response:
 
 ```json
 {
@@ -144,45 +85,24 @@ Example:
 }
 ```
 
-Supported HTTP error scenarios include:
+### 5. PostgreSQL and SQLAlchemy Integration
 
-| Status | Description           |
-| ------ | --------------------- |
-| 400    | Bad Request           |
-| 401    | Unauthorized          |
-| 403    | Forbidden             |
-| 404    | Not Found             |
-| 409    | Conflict              |
-| 422    | Unprocessable Entity  |
-| 500    | Internal Server Error |
+- Neon PostgreSQL database provisioning and connectivity.
+- PostgreSQL integration through Psycopg 3.
+- SQLAlchemy 2.x Engine configuration.
+- Database connection pooling.
+- Connection pool configuration using:
+  - `pool_size`
+  - `max_overflow`
+  - `pool_pre_ping`
+  - `pool_timeout`
+  - `pool_recycle`
+- SQLAlchemy Session factory configuration.
+- Session lifecycle management.
+- Declarative ORM model configuration using `DeclarativeBase`.
+- Typed ORM attributes using `Mapped` and `mapped_column`.
+- Database primary keys and auto-incrementing identifiers.
+- Database-level unique constraints.
+- Server-generated timestamps using PostgreSQL defaults.
 
-## Learning Objectives
-
-This project is being developed incrementally to explore:
-
-- Python backend engineering
-- ASGI and asynchronous request processing
-- REST API architecture
-- Pydantic validation
-- HTTP semantics and exception handling
-- Data structures and performance considerations
-- Automated API testing
-- Database integration and persistence
-
-## Roadmap
-
-- [x] FastAPI project setup
-- [x] REST fundamentals
-- [x] Request and response validation
-- [x] HTTP exception handling
-- [x] Custom error responses
-- [ ] Complete CRUD operations
-- [ ] Service and repository separation
-- [ ] Automated API testing
-- [ ] Database integration
-- [ ] Authentication and authorization
-- [ ] Production deployment
-
----
-
-**Status:** Under active development.
+### 6. Database
