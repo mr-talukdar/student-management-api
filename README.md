@@ -163,7 +163,7 @@ The API has transitioned from in-memory demonstration data to persistent Postgre
 | GET    | `/`                      | API health and application information                   | Implemented |
 | GET    | `/students`              | Retrieve students with optional filtering and pagination | Implemented |
 | GET    | `/students/{student_id}` | Retrieve an individual student                           | Implemented |
-| POST   | `/students`              | Create a student with database persistence               | In progress |
+| POST   | `/students`              | Create a student with database persistence               | Implemented |
 
 #### Student Listing
 
@@ -218,56 +218,142 @@ This confirms that student records are persisted in PostgreSQL rather than exist
 
 Database-level email uniqueness has also been verified through PostgreSQL constraint enforcement.
 
-## Project Architecture
+## System Design
 
-The project follows a modular `src/` layout.
+The application uses a layered request path: HTTP requests enter through Uvicorn and FastAPI, route handlers validate data with Pydantic, and database work is performed through SQLAlchemy Sessions. Authentication is shared by the protected student endpoints, while Alembic manages schema changes separately from normal API requests.
 
-```text
-student-management-api/
-│
-├── src/
-│   └── student_api/
-│       ├── __init__.py
-│       ├── main.py
-│       ├── schemas.py
-│       │
-│       ├── core/
-│       │   └── config.py
-│       │
-│       ├── db/
-│       │   ├── base.py
-│       │   ├── engine.py
-│       │   └── session.py
-│       │
-│       └── models/
-│           └── students.py
-│
-├── migrations/
-│   ├── versions/
-│   └── env.py
-│
-├── tests/
-│
-├── alembic.ini
-├── .gitignore
-├── .env
-├── pyproject.toml
-└── README.md
+### System Connection Diagram
+
+```mermaid
+flowchart TB
+    Clients["API clients<br/>Swagger UI, Bruno, HTTP clients"]
+    Uvicorn["Uvicorn<br/>ASGI server"]
+    App["FastAPI application<br/>OpenAPI, routes, exception handlers"]
+    Settings["Pydantic Settings"]
+    Environment["Environment variables / .env"]
+
+    Clients -->|"HTTP / JSON"| Uvicorn
+    Uvicorn --> App
+    Environment --> Settings
+
+    subgraph API["API layer"]
+        AuthRouter["Authentication router<br/>/auth/register, /auth/login"]
+        StudentRouter["Student router<br/>GET /students, GET /students/{id}, POST /students"]
+        RequestSchemas["Pydantic request schemas<br/>validation"]
+        ResponseSchemas["Pydantic response schemas<br/>serialization"]
+        ErrorHandlers["HTTP and unhandled exception handlers"]
+    end
+
+    App --> AuthRouter
+    App --> StudentRouter
+    App --> ErrorHandlers
+    AuthRouter --> RequestSchemas
+    StudentRouter --> RequestSchemas
+    AuthRouter --> ResponseSchemas
+    StudentRouter --> ResponseSchemas
+
+    subgraph Authentication["Authentication and authorization"]
+        UserService["User creation service"]
+        AuthService["Login service"]
+        StudentService["Student creation service"]
+        PasswordSecurity["Password hashing<br/>and verification"]
+        Bearer["OAuth2 bearer-token dependency"]
+        TokenSecurity["JWT creation and validation"]
+        CurrentUser["Current-user dependency<br/>loads active user"]
+        RoleGuard["Role guard<br/>admin required for student creation"]
+    end
+
+    AuthRouter --> UserService
+    AuthRouter --> AuthService
+    AuthService -->|"signs token using"| TokenSecurity
+    TokenSecurity -->|"signed token"| AuthService
+    AuthService -->|"token response"| AuthRouter
+    UserService --> PasswordSecurity
+    AuthService --> PasswordSecurity
+    StudentRouter --> Bearer
+    Bearer --> TokenSecurity
+    TokenSecurity --> CurrentUser
+    CurrentUser -->|"authenticated user"| StudentRouter
+    StudentRouter -->|"POST /students"| RoleGuard
+    RoleGuard --> CurrentUser
+    StudentRouter --> StudentService
+    Settings -->|"JWT secret, issuer, audience, expiry"| TokenSecurity
+
+    subgraph Persistence["Runtime persistence"]
+        GetDB["get_db dependency<br/>opens Session and closes it after request"]
+        SessionFactory["SQLAlchemy Session factory"]
+        DbSession["Request-scoped SQLAlchemy Session"]
+        Engine["SQLAlchemy Engine<br/>pool_size=5, max_overflow=5"]
+        Driver["Psycopg 3 driver"]
+        Database[("Neon PostgreSQL<br/>users and students tables")]
+        UserModel["User ORM model"]
+        StudentModel["Student ORM model"]
+    end
+
+    AuthRouter --> GetDB
+    StudentRouter --> GetDB
+    CurrentUser --> GetDB
+    GetDB --> SessionFactory --> DbSession --> Engine --> Driver --> Database
+    AuthRouter -->|"passes Session"| UserService
+    AuthRouter -->|"passes Session"| AuthService
+    StudentRouter -->|"passes Session"| StudentService
+    StudentRouter -->|"GET queries"| DbSession
+    UserService --> DbSession
+    AuthService --> DbSession
+    StudentService --> DbSession
+    CurrentUser -->|"user lookup"| DbSession
+    UserModel -. "mapped table" .-> Database
+    StudentModel -. "mapped table" .-> Database
+    UserService --> UserModel
+    AuthService --> UserModel
+    StudentRouter --> StudentModel
+    StudentService --> StudentModel
+    Settings -->|"database URL"| Engine
+
+    subgraph SchemaManagement["Schema management (separate from API requests)"]
+        Alembic["Alembic CLI"]
+        MigrationEnv["migrations/env.py"]
+        Revisions["Versioned migration scripts"]
+        Metadata["SQLAlchemy Base metadata"]
+    end
+
+    Alembic --> MigrationEnv
+    MigrationEnv --> Revisions
+    MigrationEnv --> Metadata
+    Metadata --> UserModel
+    Metadata --> StudentModel
+    Settings -->|"database URL"| MigrationEnv
+    MigrationEnv -->|"schema DDL / migrations"| Database
+
+    Tests["Pytest + FastAPI TestClient"]
+    Tests -->|"HTTP-level tests"| App
+    Tests -. "dependency overrides / mocks" .-> GetDB
 ```
 
-### Architectural Responsibilities
+### Request and Data Flows
 
-| Module               | Responsibility                                     |
-| -------------------- | -------------------------------------------------- |
-| `main.py`            | FastAPI application and API endpoints              |
-| `schemas.py`         | Pydantic request and response models               |
-| `core/config.py`     | Application settings and environment configuration |
-| `db/base.py`         | SQLAlchemy Declarative Base                        |
-| `db/engine.py`       | Database Engine and connection pool                |
-| `db/session.py`      | Session factory and database dependency            |
-| `models/students.py` | SQLAlchemy Student ORM model                       |
-| `migrations/`        | Database schema versioning and migrations          |
-| `tests/`             | Automated test suite                               |
+1. **Application startup:** Uvicorn imports `student_api.main:app`. Pydantic Settings reads configuration from environment variables (and `.env` for local development). The database URL configures the SQLAlchemy Engine and pool; JWT settings configure token signing and validation.
+2. **Register:** `POST /auth/register` validates a `UserCreate` payload, the user-creation service hashes the password, and SQLAlchemy persists a `User`. Duplicate-email integrity violations are translated into HTTP 409.
+3. **Login:** `POST /auth/login` validates credentials, looks up the user, verifies (and can upgrade) the stored password hash, then returns a signed JWT in an OAuth2-style token response.
+4. **Protected student requests:** The bearer dependency extracts the access token. JWT validation and a database lookup identify an active user. Student reads require authentication; `POST /students` additionally checks for the `admin` role.
+5. **Student persistence:** List and detail handlers issue SQLAlchemy `select()` queries. Student creation delegates to the student-creation service, which commits the transaction and translates duplicate-email conflicts into HTTP 409. `get_db` closes each Session after the request.
+6. **Schema changes:** Alembic loads the SQLAlchemy model metadata and versioned migration scripts, then applies schema changes to PostgreSQL. Migrations are run as a separate CLI workflow, not during API request handling.
+7. **Testing:** Pytest uses FastAPI's `TestClient` to exercise routes. Tests override dependencies and use database mocks so the route and authentication behavior can be checked without requiring a live PostgreSQL instance.
+
+### Package Responsibilities
+
+| Package / file | Responsibility |
+| --- | --- |
+| `src/student_api/main.py` | Creates the FastAPI app, registers routers, and defines exception handlers. |
+| `src/student_api/routers/` | Defines authentication and student HTTP endpoints and connects request handling to dependencies and services. |
+| `src/student_api/schemas/` | Defines Pydantic request, response, and JWT claim models. |
+| `src/student_api/services/` | Implements user creation, login, and student creation workflows. |
+| `src/student_api/auth/` | Provides password hashing, JWT operations, and current-user / role dependencies. |
+| `src/student_api/models/` | Defines SQLAlchemy `User` and `Student` ORM models. |
+| `src/student_api/db/` | Defines the SQLAlchemy base, Engine, Session factory, and request-scoped database dependency. |
+| `src/student_api/core/config.py` | Loads application settings from the environment and local `.env` file. |
+| `migrations/` | Contains Alembic configuration, environment setup, and versioned schema migrations. |
+| `tests/` | Contains route, authentication, and password-security tests. |
 
 ## Getting Started
 
@@ -401,24 +487,22 @@ This project is being developed as a practical engineering exercise to build com
 - [x] Database persistence verification across independent Sessions.
 - [x] ORM-to-Pydantic serialization.
 - [x] Database-backed student retrieval.
+- [x] Database-backed student creation with transaction handling.
+- [x] Database integrity error handling and duplicate-email HTTP 409 responses.
 - [x] Department filtering and pagination.
 - [x] Total record counting for paginated results.
+- [x] Authentication and role-based authorization.
+- [x] Password hashing and JWT authentication.
+- [x] Automated API route and authentication tests with Pytest.
 
 ### In Progress
 
-- [ ] Database-backed student creation.
-- [ ] Transaction management in application services.
-- [ ] Database integrity error handling.
-- [ ] Duplicate email handling with HTTP 409.
 - [ ] Service and repository separation.
-- [ ] Automated API testing with Pytest and HTTPX.
 - [ ] Comprehensive API verification using Bruno.
 
 ### Planned
 
 - [ ] Complete CRUD operations.
-- [ ] Authentication and authorization.
-- [ ] Password hashing and JWT authentication.
 - [ ] Asynchronous external API integration.
 - [ ] Redis integration and caching.
 - [ ] Background processing and job workflows.
@@ -430,6 +514,6 @@ This project is being developed as a practical engineering exercise to build com
 
 **Project Status:** Under active development.
 
-**Current Focus:** Database-backed API implementation, transaction management, and automated testing.
+**Current Focus:** Completing CRUD operations, improving automated test coverage, and API verification.
 
 This project is being built incrementally with an emphasis on understanding engineering decisions and developing the ability to design, implement, debug, and maintain production-oriented Python backend systems.

@@ -20,7 +20,9 @@ def client():
     db = Mock()
     previous_overrides = app.dependency_overrides.copy()
     app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_current_user] = lambda: Mock(is_active=True)
+    app.dependency_overrides[get_current_user] = lambda: Mock(
+        is_active=True, role="admin"
+    )
 
     try:
         with TestClient(app) as test_client:
