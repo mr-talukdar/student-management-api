@@ -35,3 +35,13 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def require_role(role: str):
+    def role_checker(user: User = Depends(get_current_user)) -> User:  # noqa: B008
+        if user.role.lower() == role.lower():
+            return user
+        else:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    return role_checker

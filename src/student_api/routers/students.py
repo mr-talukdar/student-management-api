@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 
-from student_api.auth.dependencies import get_current_user
+from student_api.auth.dependencies import get_current_user, require_role
 from student_api.db.session import get_db
 from student_api.models.students import Student
 from student_api.schemas.students import (
@@ -64,7 +64,7 @@ def list_students(
 def create_student_route(
     student: StudentCreate,
     db=Depends(get_db),  # noqa: B008
-    user=Depends(get_current_user),  # noqa: B008
+    user=Depends(require_role("admin")),  # noqa: B008
 ):
     try:
         return create_student(db, student)
