@@ -5,7 +5,8 @@ from sqlalchemy import engine_from_config, pool
 
 from student_api.core.config import settings
 from student_api.db.base import Base
-from student_api.models.students import Student  # noqa: F401
+from student_api.models.students import Student
+from student_api.models.users import User  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
