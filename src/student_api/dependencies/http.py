@@ -3,5 +3,5 @@ from httpx import AsyncClient
 
 
 def get_http_client(req: Request) -> AsyncClient:
-    client = req.state.http_client
+    client = req.app.state.http_client
     return client
