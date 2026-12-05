@@ -3,9 +3,10 @@ import logging
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from student_api.routers import auth, students
+from student_api.core.lifecycle import lifespan
+from student_api.routers import auth, insights, students
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 
 logger = logging.getLogger(__name__)
 
@@ -45,3 +46,4 @@ async def root():
 
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(students.router, tags=["Students"])
+app.include_router(insights.router, tags=["Insights"])
