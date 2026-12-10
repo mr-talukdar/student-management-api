@@ -1,9 +1,11 @@
 import logging
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from redis import Redis
 
 from student_api.core.lifecycle import lifespan
+from student_api.dependencies.redis import get_redis_client
 from student_api.routers import auth, insights, students
 
 app = FastAPI(lifespan=lifespan)
@@ -40,8 +42,13 @@ async def generic_handler(request: Request, exc: Exception):
 
 
 @app.get("/")
-async def root():
-    return {"message": "Student Management API is running", "version": "0.1.0"}
+async def root(redis: Redis = Depends(get_redis_client)):  # noqa: B008
+    redis_up = await redis.ping()  # type: ignore
+    return {
+        "message": "Student Management API is running",
+        "version": "0.1.0",
+        "Redis": redis_up,
+    }
 
 
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])

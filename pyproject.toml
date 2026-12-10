@@ -20,7 +20,8 @@ dependencies = [
     "python-dotenv>=1,<2",
     "PyJWT>=2,<3",
     "pwdlib[argon2,bcrypt]>=0.4,<1",
-    "httpx"
+    "httpx",
+    "redis>=8.2.0",
 ]
 
 [project.optional-dependencies]
