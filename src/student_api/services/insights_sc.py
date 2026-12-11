@@ -16,9 +16,7 @@ async def get_insights(
     db: Session, student_detail: StudentCreate, client: AsyncClient
 ) -> InsightsResponse:
 
-    student: StudentResponse = await run_in_threadpool(
-        create_student, db, student_detail
-    )
+    student: StudentResponse = await create_student(db, student_detail)
     student_id = student.student_id
     profile, attendance = await asyncio.gather(
         get_user(client, student_id), get_attendance_stats(client, student_id)
@@ -31,7 +29,6 @@ async def get_insights(
         ]
         if not result.success
     ]
-
 
     if not failed_services:
         status: Literal["success", "partial", "failed"] = "success"

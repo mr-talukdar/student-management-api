@@ -44,7 +44,7 @@ def test_get_insights_reports_integration_status(
     )
     profile = IntegrationResponse(success=profile_success)
     attendance = IntegrationResponse(success=attendance_success)
-    create_student_mock = Mock(return_value=student)
+    create_student_mock = AsyncMock(return_value=student)
     get_user_mock = AsyncMock(return_value=profile)
     get_attendance_stats_mock = AsyncMock(return_value=attendance)
 
@@ -64,6 +64,6 @@ def test_get_insights_reports_integration_status(
     assert result.attendance == attendance
     assert result.status == expected_status
     assert result.failed_services == failed_services
-    create_student_mock.assert_called_once_with(db, student_detail)
+    create_student_mock.assert_awaited_once_with(db, student_detail)
     get_user_mock.assert_awaited_once_with(client, student.student_id)
     get_attendance_stats_mock.assert_awaited_once_with(client, student.student_id)

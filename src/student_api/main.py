@@ -44,6 +44,7 @@ async def generic_handler(request: Request, exc: Exception):
 @app.get("/")
 async def root(redis: Redis = Depends(get_redis_client)):  # noqa: B008
     redis_up = await redis.ping()  # type: ignore
+
     return {
         "message": "Student Management API is running",
         "version": "0.1.0",

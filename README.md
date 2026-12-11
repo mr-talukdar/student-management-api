@@ -1,10 +1,10 @@
 # Student Management API
 
-A database-backed RESTful Student Management API built with **Python, FastAPI, Pydantic v2, SQLAlchemy 2.x, and PostgreSQL**.
+A database-backed RESTful Student Management API built with **Python, FastAPI, Pydantic v2, SQLAlchemy 2.x, PostgreSQL, and Redis**.
 
 This project is part of my hands-on journey into Python backend and AI engineering. It is being developed incrementally, with an emphasis on understanding backend architecture, REST API design, database engineering, ORM internals, transaction management, persistence, and production-oriented development practices.
 
-The project currently implements a FastAPI application integrated with a Neon-hosted PostgreSQL database, using SQLAlchemy for ORM-based persistence and Alembic for database schema versioning.
+The project currently implements a FastAPI application integrated with a Neon-hosted PostgreSQL database for persistence and Redis for caching, using SQLAlchemy for ORM-based database access and Alembic for schema versioning.
 
 ## Tech Stack
 
@@ -23,6 +23,10 @@ The project currently implements a FastAPI application integrated with a Neon-ho
 - **SQLAlchemy 2.x** – ORM and database interaction
 - **Psycopg 3** – PostgreSQL database adapter
 - **Alembic** – Database schema migrations
+
+### Caching
+
+- **Redis** – Async cache for student listings, with per-query cache keys and stampede protection.
 
 ### Development and Testing
 
@@ -174,6 +178,9 @@ The API has transitioned from in-memory demonstration data to persistent Postgre
 - Database-level `LIMIT` and `OFFSET`.
 - Total record counting independent of pagination.
 - ORM-to-Pydantic response serialization.
+- Redis caching for department and pagination combinations, with a five-minute cache lifetime.
+- A Redis lock to coordinate concurrent cache misses; waiting requests recheck the cache, and use the database if Redis fails or the lock wait expires.
+- Cache invalidation after a student is successfully created.
 
 Example request:
 
@@ -290,10 +297,18 @@ flowchart TB
         StudentModel["Student ORM model"]
     end
 
+    subgraph Caching["Runtime cache"]
+        RedisDependency["get_redis_client dependency"]
+        RedisClient["Async Redis client"]
+        RedisStore[("Redis cache")]
+    end
+
     AuthRouter --> GetDB
     StudentRouter --> GetDB
     CurrentUser --> GetDB
     GetDB --> SessionFactory --> DbSession --> Engine --> Driver --> Database
+    StudentRouter --> RedisDependency --> RedisClient --> RedisStore
+    Settings -->|"REDIS_URL"| RedisClient
     AuthRouter -->|"passes Session"| UserService
     AuthRouter -->|"passes Session"| AuthService
     StudentRouter -->|"passes Session"| StudentService
@@ -301,6 +316,7 @@ flowchart TB
     UserService --> DbSession
     AuthService --> DbSession
     StudentService --> DbSession
+    StudentService -->|"invalidates student-list keys"| RedisClient
     CurrentUser -->|"user lookup"| DbSession
     UserModel -. "mapped table" .-> Database
     StudentModel -. "mapped table" .-> Database
@@ -338,7 +354,8 @@ flowchart TB
 4. **Protected student requests:** The bearer dependency extracts the access token. JWT validation and a database lookup identify an active user. Student reads require authentication; `POST /students` additionally checks for the `admin` role.
 5. **Student persistence:** List and detail handlers issue SQLAlchemy `select()` queries. Student creation delegates to the student-creation service, which commits the transaction and translates duplicate-email conflicts into HTTP 409. `get_db` closes each Session after the request.
 6. **Schema changes:** Alembic loads the SQLAlchemy model metadata and versioned migration scripts, then applies schema changes to PostgreSQL. Migrations are run as a separate CLI workflow, not during API request handling.
-7. **Testing:** Pytest uses FastAPI's `TestClient` to exercise routes. Tests override dependencies and use database mocks so the route and authentication behavior can be checked without requiring a live PostgreSQL instance.
+7. **Redis caching:** `GET /students` reads and writes paginated results in Redis. A short-lived per-query lock coordinates cache misses; successful student creation invalidates the student-list cache.
+8. **Testing:** Pytest uses FastAPI's `TestClient` to exercise routes. Tests override dependencies and use database mocks so the route and authentication behavior can be checked without requiring a live PostgreSQL instance.
 
 ### Package Responsibilities
 
@@ -362,6 +379,7 @@ flowchart TB
 - Python 3.11 or newer
 - PostgreSQL database
 - Neon account or another accessible PostgreSQL instance
+- Redis server
 - Git
 
 ### 1. Clone the repository
@@ -403,9 +421,15 @@ Create a `.env` file in the project root:
 
 ```env
 DATABASE_URL=postgresql+psycopg://<username>:<password>@<host>/<database>?sslmode=require
+SIGNING_SECRET=<long-random-secret>
+JWT_ALGORITHM=HS256
+JWT_ISSUER=student-management-api
+JWT_AUDIENCE=student-management-api-clients
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REDIS_URL=redis://localhost:6379/0
 ```
 
-Use the connection string supplied by your PostgreSQL provider.
+Use the connection strings supplied by your PostgreSQL and Redis providers. The application pings Redis during startup, so the configured Redis service must be reachable.
 
 Never commit `.env` or expose database credentials in source code.
 
@@ -494,6 +518,8 @@ This project is being developed as a practical engineering exercise to build com
 - [x] Authentication and role-based authorization.
 - [x] Password hashing and JWT authentication.
 - [x] Automated API route and authentication tests with Pytest.
+- [x] Redis client lifecycle and application health check.
+- [x] Redis caching for paginated student listings, including stampede protection and cache invalidation after student creation.
 
 ### In Progress
 
@@ -504,7 +530,6 @@ This project is being developed as a practical engineering exercise to build com
 
 - [ ] Complete CRUD operations.
 - [ ] Asynchronous external API integration.
-- [ ] Redis integration and caching.
 - [ ] Background processing and job workflows.
 - [ ] Production-oriented logging and observability.
 - [ ] Backend integration and architecture review.
@@ -514,6 +539,6 @@ This project is being developed as a practical engineering exercise to build com
 
 **Project Status:** Under active development.
 
-**Current Focus:** Completing CRUD operations, improving automated test coverage, and API verification.
+**Current Focus:** Expanding CRUD operations and validating API behavior with automated tests and Bruno.
 
 This project is being built incrementally with an emphasis on understanding engineering decisions and developing the ability to design, implement, debug, and maintain production-oriented Python backend systems.
